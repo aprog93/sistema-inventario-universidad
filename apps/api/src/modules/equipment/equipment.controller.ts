@@ -10,7 +10,25 @@ export class EquipmentController {
   constructor(private readonly equipmentService: EquipmentService) {}
 
   @Get()
-  findAll(@Query() filters: EquipmentFilters, @CurrentUser() user?: RequestUser) {
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('areaId') areaId?: string,
+    @Query('status') status?: string,
+    @Query('categoryId') categoryId?: string,
+    @Query('locationId') locationId?: string,
+    @CurrentUser() user?: RequestUser,
+  ) {
+    const filters: EquipmentFilters = {
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      search,
+      areaId,
+      status,
+      categoryId,
+      locationId,
+    };
     return this.equipmentService.findAll(filters, user?.sub || '', user?.role || '');
   }
 
