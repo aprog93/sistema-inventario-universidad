@@ -15,8 +15,9 @@ export class MaintenanceController {
     @Query('assignedTo') assignedTo?: string,
     @Query('areaId') areaId?: string,
     @Query('requestedBy') requestedBy?: string,
+    @CurrentUser() user?: RequestUser,
   ) {
-    return this.maintenanceService.findAll(status, assignedTo, areaId, requestedBy);
+    return this.maintenanceService.findAll(status, assignedTo, areaId, requestedBy, user?.sub || '', user?.role || '');
   }
 
   @Get(':id')

@@ -214,6 +214,19 @@ export interface EquipmentAssignment {
   performer?: UserSummary;
 }
 
+export interface AuditLog {
+  id: string;
+  user_id?: string | null;
+  user_email?: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  metadata?: Record<string, unknown> | null;
+  created_at: string;
+}
+
 export interface EquipmentFilters {
   page?: number;
   limit?: number;

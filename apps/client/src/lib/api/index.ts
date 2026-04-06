@@ -2,6 +2,7 @@ export * from './client';
 export * from './types';
 export * from './services/areas-service';
 export * from './services/assignments-service';
+export * from './services/audit-service';
 export * from './services/auth-service';
 export * from './services/dashboard-service';
 export * from './services/equipment-service';

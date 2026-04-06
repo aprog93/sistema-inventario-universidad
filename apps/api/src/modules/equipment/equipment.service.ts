@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
 import { CreateEquipmentDto, UpdateEquipmentDto, ChangeEquipmentStatusDto, EquipmentFilters } from '@inventario/shared';
 import { EquipmentStatus } from '@inventario/shared';
@@ -32,12 +32,61 @@ export class EquipmentService {
     return area;
   }
 
-  async findAll(filters: EquipmentFilters) {
+  private async getActor(actorUserId: string) {
+    if (!actorUserId) throw new ForbiddenException('Usuario autenticado requerido');
+
+    const actor = await this.prisma.user.findUnique({
+      where: { id: actorUserId },
+      include: { role: true, area: true },
+    });
+
+    if (!actor) throw new ForbiddenException('Usuario no encontrado');
+    return actor;
+  }
+
+  private async assertOwnership(actorUserId: string, actorRole: string, areaId?: string | null) {
+    if (actorRole === RoleName.ADMIN || actorRole === RoleName.AUDITOR) return;
+    const actor = await this.getActor(actorUserId);
+    if (actor.role.name === RoleName.TECH) {
+      throw new ForbiddenException('Rol sin permisos de gestión de activos');
+    }
+
+    if (!areaId) throw new ForbiddenException('Área requerida para validar ownership');
+
+    if (actor.area_id !== areaId) {
+      throw new ForbiddenException('No tenés ownership contextual sobre esta área');
+    }
+  }
+
+  private async buildVisibilityWhere(actorUserId: string, actorRole: string) {
+    if (actorRole === RoleName.ADMIN || actorRole === RoleName.AUDITOR) return {};
+
+    const actor = await this.getActor(actorUserId);
+    if (actor.role.name === RoleName.DEPT_HEAD || actor.role.name === RoleName.LAB_TECH) {
+      return { area_id: actor.area_id || '__sin-area__' };
+    }
+
+    if (actor.role.name === RoleName.TECH) {
+      return {
+        maintenance_requests: {
+          some: {
+            assigned_to: actor.id,
+          },
+        },
+      };
+    }
+
+    return {};
+  }
+
+  async findAll(filters: EquipmentFilters, actorUserId: string, actorRole: string) {
     const { page = 1, limit = 20, search, areaId, status, categoryId } = filters;
     const skip = (page - 1) * limit;
+    const visibilityWhere = await this.buildVisibilityWhere(actorUserId, actorRole);
 
-      const where: Record<string, unknown> = {
+    const where: Record<string, unknown> = {
       status: { not: EquipmentStatus.DECOMMISSIONED },
+      ...visibilityWhere,
       ...(areaId && { area_id: areaId }),
       ...(status && { status }),
       ...(categoryId && { category_id: categoryId }),
@@ -67,22 +116,32 @@ export class EquipmentService {
     };
   }
 
-  async findById(id: string) {
+  async findById(id: string, actorUserId?: string, actorRole?: string) {
     const eq = await this.prisma.equipment.findUnique({
       where: { id },
       include: { category: true, area: true, location: true },
     });
     if (!eq) throw new NotFoundException('Equipo no encontrado');
+
+    if (actorUserId && actorRole) {
+      const visibilityWhere = await this.buildVisibilityWhere(actorUserId, actorRole);
+      if (Object.keys(visibilityWhere).length > 0) {
+        const visible = await this.prisma.equipment.findFirst({ where: { id, ...visibilityWhere } as any });
+        if (!visible) throw new ForbiddenException('No tenés acceso a este equipo');
+      }
+    }
+
     return eq;
   }
 
-  async create(dto: CreateEquipmentDto) {
+  async create(dto: CreateEquipmentDto, actorUserId: string, actorRole: string) {
     const existing = await this.prisma.equipment.findUnique({
       where: { inventory_number: dto.inventory_number },
     });
     if (existing) throw new ConflictException('El número de inventario ya existe');
 
     await this.validateAreaResponsibility(dto.area_id);
+    await this.assertOwnership(actorUserId, actorRole, dto.area_id);
 
     return this.prisma.equipment.create({
       data: {
@@ -99,8 +158,8 @@ export class EquipmentService {
     });
   }
 
-  async update(id: string, dto: UpdateEquipmentDto) {
-    await this.findById(id);
+  async update(id: string, dto: UpdateEquipmentDto, actorUserId: string, actorRole: string) {
+    const current = await this.findById(id, actorUserId, actorRole);
 
     if (dto.inventory_number) {
       throw new BadRequestException('inventory_number es inmutable');
@@ -109,6 +168,8 @@ export class EquipmentService {
     if (dto.area_id) {
       await this.validateAreaResponsibility(dto.area_id);
     }
+
+    await this.assertOwnership(actorUserId, actorRole, dto.area_id || current.area_id);
 
     return this.prisma.equipment.update({
       where: { id },
@@ -120,8 +181,9 @@ export class EquipmentService {
     });
   }
 
-  async changeStatus(id: string, dto: ChangeEquipmentStatusDto) {
-    const equipment = await this.findById(id);
+  async changeStatus(id: string, dto: ChangeEquipmentStatusDto, actorUserId: string, actorRole: string) {
+    const equipment = await this.findById(id, actorUserId, actorRole);
+    await this.assertOwnership(actorUserId, actorRole, equipment.area_id);
 
     // DECOMMISSIONED is terminal
     if (equipment.status === EquipmentStatus.DECOMMISSIONED) {
@@ -140,8 +202,8 @@ export class EquipmentService {
     });
   }
 
-  async decommission(id: string, reason?: string) {
-    const equipment = await this.findById(id);
+  async decommission(id: string, reason?: string, actorUserId?: string, actorRole?: string) {
+    const equipment = await this.findById(id, actorUserId, actorRole);
 
     if (equipment.status === EquipmentStatus.ON_LOAN) {
       throw new BadRequestException('El equipo debe ser devuelto antes de decomisionar');
@@ -157,8 +219,8 @@ export class EquipmentService {
     });
   }
 
-  async getAssignments(equipmentId: string) {
-    await this.findById(equipmentId);
+  async getAssignments(equipmentId: string, actorUserId: string, actorRole: string) {
+    await this.findById(equipmentId, actorUserId, actorRole);
 
     return this.prisma.equipmentAssignment.findMany({
       where: { equipment_id: equipmentId },

@@ -8,8 +8,7 @@ import {
   Wrench,
   ArrowLeftRight,
   HandCoins,
-  Brain,
-  Target,
+  Shield,
   FileText,
   Settings,
   Bot,
@@ -34,6 +33,7 @@ const navItems: NavItem[] = [
   { id: 'maintenance', label: 'Mantenimiento', icon: Wrench },
   { id: 'loans', label: 'Préstamos', icon: HandCoins },
   { id: 'movements', label: 'Movimientos', icon: ArrowLeftRight },
+  { id: 'audit', label: 'Auditoría', icon: Shield },
   { id: 'reports', label: 'Reportes', icon: FileText },
   { id: 'settings', label: 'Configuración', icon: Settings },
 ];
@@ -108,24 +108,6 @@ export function Sidebar() {
             );
           })}
         </nav>
-
-        {/* AI Assistant button */}
-        <div className="px-3 pb-2">
-          <button
-            onClick={() => setActiveScreen('ai-assistant')}
-            className={cn(
-              'flex w-full items-center gap-3 rounded-lg bg-ds-accent px-3 py-2.5 text-sm font-medium text-white transition-colors hover:bg-ds-accent-dark',
-              sidebarCollapsed && !isMobile && 'justify-center px-2'
-            )}
-            title={sidebarCollapsed && !isMobile ? 'Asistente IA' : undefined}
-          >
-            <Bot className="h-5 w-5 shrink-0" />
-            {(!sidebarCollapsed || isMobile) && (
-              <span className="whitespace-nowrap">Asistente IA</span>
-            )}
-          </button>
-        </div>
-
         {/* Collapse toggle - desktop only */}
         {!isMobile && (
           <div className="border-t border-white/10 p-3">

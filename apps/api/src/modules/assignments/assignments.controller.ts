@@ -21,10 +21,10 @@ export class AssignmentsListController {
   constructor(private readonly assignmentsService: AssignmentsService) {}
 
   @Get()
-  findAll(@Query('equipmentId') equipmentId?: string) {
+  findAll(@Query('equipmentId') equipmentId?: string, @CurrentUser() user?: RequestUser) {
     if (equipmentId) {
-      return this.assignmentsService.findByEquipment(equipmentId);
+      return this.assignmentsService.findByEquipment(equipmentId, user?.sub || '', user?.role || '');
     }
-    return this.assignmentsService.findAll();
+    return this.assignmentsService.findAll(user?.sub || '', user?.role || '');
   }
 }

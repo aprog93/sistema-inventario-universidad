@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
 import { LoanStatus as PrismaLoanStatus, RoleName } from '@prisma/client';
 import { CreateLoanDto, ReturnLoanDto } from '@inventario/shared';
@@ -12,31 +12,39 @@ export class LoansService {
     return areaType === 'DEPARTMENT' ? RoleName.DEPT_HEAD : RoleName.LAB_TECH;
   }
 
-  async findAll(status?: string) {
+  private async getActor(actorUserId: string) {
+    if (!actorUserId) throw new ForbiddenException('Usuario autenticado requerido');
+    const actor = await this.prisma.user.findUnique({ where: { id: actorUserId }, include: { role: true, area: true } });
+    if (!actor) throw new ForbiddenException('Usuario no encontrado');
+    return actor;
+  }
+
+  async findAll(status?: string, actorUserId?: string, actorRole?: string) {
+    let scopedWhere: Record<string, unknown> = status ? { status: status as PrismaLoanStatus } : {};
+
+    if (actorUserId && actorRole && actorRole !== RoleName.ADMIN && actorRole !== RoleName.AUDITOR) {
+      const actor = await this.getActor(actorUserId);
+      if (actor.role.name === RoleName.DEPT_HEAD || actor.role.name === RoleName.LAB_TECH) {
+        scopedWhere = { ...scopedWhere, equipment: { area_id: actor.area_id || '__sin-area__' } };
+      } else if (actor.role.name === RoleName.TECH) {
+        scopedWhere = { ...scopedWhere, created_by: actor.id };
+      }
+    }
+
     return this.prisma.equipmentLoan.findMany({
-      where: status ? { status: status as PrismaLoanStatus } : {},
+      where: scopedWhere,
       include: { equipment: { include: { area: true } }, creator: { include: { role: true, area: true } } },
       orderBy: { created_at: 'desc' },
     });
   }
 
-  async findActive() {
-    return this.prisma.equipmentLoan.findMany({
-      where: { status: LoanStatus.ACTIVE },
-      include: { equipment: { include: { area: true } }, creator: { include: { role: true, area: true } } },
-    });
+  async findActive(actorUserId?: string, actorRole?: string) {
+    return this.findAll(LoanStatus.ACTIVE, actorUserId, actorRole);
   }
 
-  async findOverdue() {
-    return this.prisma.equipmentLoan.findMany({
-      where: {
-        AND: [
-          { status: { not: LoanStatus.RETURNED } },
-          { expected_return_date: { lt: new Date() } },
-        ],
-      },
-      include: { equipment: { include: { area: true } }, creator: { include: { role: true, area: true } } },
-    });
+  async findOverdue(actorUserId?: string, actorRole?: string) {
+    const loans = await this.findAll(undefined, actorUserId, actorRole);
+    return loans.filter((loan) => loan.status !== LoanStatus.RETURNED && new Date(loan.expected_return_date) < new Date());
   }
 
   async create(dto: CreateLoanDto, creatorUserId: string) {

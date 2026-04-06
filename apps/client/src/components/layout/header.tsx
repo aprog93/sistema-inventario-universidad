@@ -15,11 +15,9 @@ const screenTitles: Record<string, string> = {
   maintenance: 'Mantenimiento',
   loans: 'Préstamos',
   movements: 'Movimientos',
-  analysis: 'Análisis',
-  strategies: 'Estrategias',
+  audit: 'Auditoría',
   reports: 'Reportes',
-  settings: 'Configuración',
-  'ai-assistant': 'Asistente IA',
+  settings: 'Mi cuenta',
 };
 
 export function Header() {

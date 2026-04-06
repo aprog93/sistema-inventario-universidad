@@ -12,11 +12,9 @@ const DataManagement = lazy(() => import('@/screens/data-management').then(m => 
 const MaintenanceManagement = lazy(() => import('@/screens/maintenance-management').then(m => ({ default: m.MaintenanceManagement })));
 const LoansManagement = lazy(() => import('@/screens/loans-management').then(m => ({ default: m.LoansManagement })));
 const MovementsManagement = lazy(() => import('@/screens/movements-management').then(m => ({ default: m.MovementsManagement })));
-const Analysis = lazy(() => import('@/screens/analysis').then(m => ({ default: m.AnalysisScreen })));
-const StrategySimulation = lazy(() => import('@/screens/strategy').then(m => ({ default: m.StrategyScreen })));
+const AuditScreen = lazy(() => import('@/screens/audit-screen').then(m => ({ default: m.AuditScreen })));
 const Reports = lazy(() => import('@/screens/reports').then(m => ({ default: m.Reports })));
 const Settings = lazy(() => import('@/screens/settings').then(m => ({ default: m.SettingsScreen })));
-const AIAssistant = lazy(() => import('@/screens/ai-assistant').then(m => ({ default: m.AIAssistantScreen })));
 
 function ScreenLoader() {
   return (
@@ -43,11 +41,9 @@ const screenMap: Record<ScreenId, React.LazyExoticComponent<React.ComponentType>
   maintenance: MaintenanceManagement,
   loans: LoansManagement,
   movements: MovementsManagement,
-  analysis: Analysis,
-  strategies: StrategySimulation,
+  audit: AuditScreen,
   reports: Reports,
   settings: Settings,
-  'ai-assistant': AIAssistant,
 };
 
 export default function Home() {

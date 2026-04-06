@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
 import { MaintenanceStatus as PrismaMaintenanceStatus, MaintenanceType as PrismaMaintenanceType, Priority as PrismaPriority, RoleName } from '@prisma/client';
 import { CreateMaintenanceDto, AssignMaintenanceDto, CompleteMaintenanceDto } from '@inventario/shared';
@@ -12,13 +12,34 @@ export class MaintenanceService {
     return areaType === 'DEPARTMENT' ? RoleName.DEPT_HEAD : RoleName.LAB_TECH;
   }
 
-  async findAll(status?: string, assignedTo?: string, areaId?: string, requestedBy?: string) {
+  private async getActor(actorUserId: string) {
+    if (!actorUserId) throw new ForbiddenException('Usuario autenticado requerido');
+    const actor = await this.prisma.user.findUnique({ where: { id: actorUserId }, include: { role: true, area: true } });
+    if (!actor) throw new ForbiddenException('Usuario no encontrado');
+    return actor;
+  }
+
+  async findAll(status?: string, assignedTo?: string, areaId?: string, requestedBy?: string, actorUserId?: string, actorRole?: string) {
+    let scopedAreaId = areaId;
+    let scopedAssignedTo = assignedTo;
+    let scopedRequestedBy = requestedBy;
+
+    if (actorUserId && actorRole && actorRole !== RoleName.ADMIN && actorRole !== RoleName.AUDITOR) {
+      const actor = await this.getActor(actorUserId);
+      if (actor.role.name === RoleName.TECH) {
+        scopedAssignedTo = actor.id;
+      } else if (actor.role.name === RoleName.DEPT_HEAD || actor.role.name === RoleName.LAB_TECH) {
+        scopedAreaId = actor.area_id || undefined;
+        scopedRequestedBy = actor.id;
+      }
+    }
+
     return this.prisma.maintenanceRequest.findMany({
       where: {
         ...(status && { status: status as PrismaMaintenanceStatus }),
-        ...(assignedTo && { assigned_to: assignedTo }),
-        ...(requestedBy && { requested_by: requestedBy }),
-        ...(areaId && { equipment: { area_id: areaId } }),
+        ...(scopedAssignedTo && { assigned_to: scopedAssignedTo }),
+        ...(scopedRequestedBy && { requested_by: scopedRequestedBy }),
+        ...(scopedAreaId && { equipment: { area_id: scopedAreaId } }),
       },
       include: {
         equipment: { include: { area: true } },

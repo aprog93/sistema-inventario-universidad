@@ -10,18 +10,18 @@ export class LoansController {
   constructor(private readonly loansService: LoansService) {}
 
   @Get()
-  findAll(@Query('status') status?: string) {
-    return this.loansService.findAll(status);
+  findAll(@Query('status') status?: string, @CurrentUser() user?: RequestUser) {
+    return this.loansService.findAll(status, user?.sub || '', user?.role || '');
   }
 
   @Get('active')
-  findActive() {
-    return this.loansService.findActive();
+  findActive(@CurrentUser() user?: RequestUser) {
+    return this.loansService.findActive(user?.sub || '', user?.role || '');
   }
 
   @Get('overdue')
-  findOverdue() {
-    return this.loansService.findOverdue();
+  findOverdue(@CurrentUser() user?: RequestUser) {
+    return this.loansService.findOverdue(user?.sub || '', user?.role || '');
   }
 
   @Post()

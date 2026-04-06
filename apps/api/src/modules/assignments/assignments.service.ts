@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
 import { TransferEquipmentDto } from '@inventario/shared';
 import { RoleName } from '@prisma/client';
@@ -11,16 +11,47 @@ export class AssignmentsService {
     return areaType === 'DEPARTMENT' ? RoleName.DEPT_HEAD : RoleName.LAB_TECH;
   }
 
-  async findAll() {
+  private async getActor(actorUserId: string) {
+    if (!actorUserId) throw new ForbiddenException('Usuario autenticado requerido');
+    const actor = await this.prisma.user.findUnique({ where: { id: actorUserId }, include: { role: true, area: true } });
+    if (!actor) throw new ForbiddenException('Usuario no encontrado');
+    return actor;
+  }
+
+  async findAll(actorUserId?: string, actorRole?: string) {
+    let where: Record<string, unknown> = {};
+
+    if (actorUserId && actorRole && actorRole !== RoleName.ADMIN && actorRole !== RoleName.AUDITOR) {
+      const actor = await this.getActor(actorUserId);
+      if (actor.role.name === RoleName.DEPT_HEAD || actor.role.name === RoleName.LAB_TECH) {
+        where = {
+          OR: [{ from_area_id: actor.area_id || '__sin-area__' }, { to_area_id: actor.area_id || '__sin-area__' }],
+        };
+      } else if (actor.role.name === RoleName.TECH) {
+        where = { performed_by: actor.id };
+      }
+    }
+
     return this.prisma.equipmentAssignment.findMany({
+      where,
       include: { equipment: true, from_area: true, to_area: true, performer: true },
       orderBy: { assigned_at: 'desc' },
     });
   }
 
-  async findByEquipment(equipmentId: string) {
+  async findByEquipment(equipmentId: string, actorUserId?: string, actorRole?: string) {
     const equipment = await this.prisma.equipment.findUnique({ where: { id: equipmentId } });
     if (!equipment) throw new NotFoundException('Equipo no encontrado');
+
+    if (actorUserId && actorRole && actorRole !== RoleName.ADMIN && actorRole !== RoleName.AUDITOR) {
+      const actor = await this.getActor(actorUserId);
+      if (actor.role.name === RoleName.TECH) {
+        throw new ForbiddenException('No tenés acceso a movimientos por equipo');
+      }
+      if ((actor.role.name === RoleName.DEPT_HEAD || actor.role.name === RoleName.LAB_TECH) && actor.area_id !== equipment.area_id) {
+        throw new ForbiddenException('No tenés acceso a movimientos de este equipo');
+      }
+    }
 
     return this.prisma.equipmentAssignment.findMany({
       where: { equipment_id: equipmentId },
