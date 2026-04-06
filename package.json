@@ -1,0 +1,22 @@
+{
+  "name": "sistema-inventario-universidad",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "db:push": "pnpm --filter @inventario/api prisma db push",
+    "db:generate": "pnpm --filter @inventario/api prisma generate",
+    "db:migrate": "pnpm --filter @inventario/api prisma migrate dev",
+    "db:seed": "pnpm --filter @inventario/api prisma db seed",
+    "db:studio": "pnpm --filter @inventario/api prisma studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

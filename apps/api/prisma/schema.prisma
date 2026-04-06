@@ -1,0 +1,308 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  ADMIN
+  DEPT_HEAD
+  TECH
+  LAB_TECH
+  AUDITOR
+}
+
+enum AreaType {
+  DEPARTMENT
+  LAB
+}
+
+enum EquipmentStatus {
+  OPERATIONAL
+  DEFECTIVE
+  UNDER_REPAIR
+  ON_LOAN
+  DECOMMISSIONED
+}
+
+enum MaintenanceStatus {
+  PENDING
+  APPROVED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REJECTED
+}
+
+enum MaintenanceType {
+  PREVENTIVE
+  CORRECTIVE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+}
+
+enum LocationType {
+  BUILDING
+  FLOOR
+  ROOM
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        RoleName @unique
+  description String?
+  permissions Json?
+  created_at  DateTime @default(now())
+
+  users User[]
+}
+
+model Department {
+  id           String   @id @default(uuid())
+  name         String
+  code         String   @unique
+  description  String?
+  building     String?
+  floor        String?
+  head_user_id String?  @unique
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  equipment    Equipment[]
+  locations    Location[]
+  users        User[]    @relation("UserDepartment")
+  head_user    User?     @relation("DepartmentHead", fields: [head_user_id], references: [id])
+  from_assignments EquipmentAssignment[] @relation("FromDepartment")
+  to_assignments   EquipmentAssignment[] @relation("ToDepartment")
+}
+
+model Area {
+  id                  String    @id @default(uuid())
+  name                String
+  code                String    @unique
+  description         String?
+  type                AreaType
+  parent_id           String?
+  responsible_user_id String?
+  is_active           Boolean   @default(true)
+  created_at          DateTime  @default(now())
+  updated_at          DateTime  @updatedAt
+
+  parent           Area?       @relation("AreaHierarchy", fields: [parent_id], references: [id])
+  children         Area[]      @relation("AreaHierarchy")
+  responsible_user User?       @relation("AreaResponsible", fields: [responsible_user_id], references: [id])
+
+  users             User[]              @relation("UserArea")
+  equipment         Equipment[]
+  locations         Location[]
+  from_assignments  EquipmentAssignment[] @relation("FromArea")
+  to_assignments    EquipmentAssignment[] @relation("ToArea")
+}
+
+model Location {
+  id            String   @id @default(uuid())
+  name          String
+  type          LocationType
+  building      String?
+  floor         String?
+  room          String?
+  department_id String?
+  area_id       String?
+  parent_id     String?
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+
+  department Department? @relation(fields: [department_id], references: [id])
+  area       Area?       @relation(fields: [area_id], references: [id])
+  parent     Location?  @relation("LocationHierarchy", fields: [parent_id], references: [id])
+  children   Location[] @relation("LocationHierarchy")
+
+  equipment  Equipment[]
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  description String?
+  icon        String?
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+
+  equipment Equipment[]
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password_hash String
+  first_name    String
+  last_name     String
+  role_id       String
+  department_id String?
+  area_id       String?
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  role       Role      @relation(fields: [role_id], references: [id])
+  department Department? @relation("UserDepartment", fields: [department_id], references: [id])
+  area       Area?       @relation("UserArea", fields: [area_id], references: [id])
+  headed_department Department? @relation("DepartmentHead")
+  responsible_areas Area[]      @relation("AreaResponsible")
+
+  sessions             UserSession[]
+  maintenance_requests MaintenanceRequest[] @relation("RequestedBy")
+  maintenance_assigned MaintenanceRequest[] @relation("AssignedTo")
+  created_loans        EquipmentLoan[]      @relation("CreatedBy")
+  performed_assignments EquipmentAssignment[] @relation("PerformedBy")
+  audit_logs           AuditLog[]
+}
+
+model UserSession {
+  id                 String   @id @default(uuid())
+  user_id            String
+  refresh_token_hash String
+  expires_at         DateTime
+  created_at         DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([refresh_token_hash])
+}
+
+model Equipment {
+  id               String          @id @default(uuid())
+  inventory_number String          @unique
+  name             String
+  description      String?
+  serial_number    String?         @unique
+  purchase_date    DateTime?
+  purchase_cost    Decimal?
+  category_id      String
+  department_id    String?
+  area_id          String?
+  location_id      String?
+  status           EquipmentStatus @default(OPERATIONAL)
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+
+  category     Category     @relation(fields: [category_id], references: [id])
+  department   Department?  @relation(fields: [department_id], references: [id])
+  area         Area?        @relation(fields: [area_id], references: [id])
+  location     Location?    @relation(fields: [location_id], references: [id])
+
+  maintenance_requests MaintenanceRequest[]
+  loans                EquipmentLoan[]
+  assignments          EquipmentAssignment[]
+
+  @@index([department_id])
+  @@index([area_id])
+  @@index([status])
+  @@index([category_id])
+}
+
+model MaintenanceRequest {
+  id             String            @id @default(uuid())
+  equipment_id   String
+  requested_by   String
+  assigned_to    String?
+  type           MaintenanceType
+  priority       Priority
+  description    String
+  observations   String?
+  status         MaintenanceStatus @default(PENDING)
+  scheduled_date DateTime?
+  started_at     DateTime?
+  completed_at   DateTime?
+  created_at     DateTime          @default(now())
+  updated_at     DateTime          @updatedAt
+
+  equipment  Equipment @relation(fields: [equipment_id], references: [id])
+  requester  User      @relation("RequestedBy", fields: [requested_by], references: [id])
+  assignee   User?     @relation("AssignedTo", fields: [assigned_to], references: [id])
+}
+
+model EquipmentLoan {
+  id                   String     @id @default(uuid())
+  equipment_id         String
+  borrower_name        String
+  borrower_id          String?
+  borrower_email       String?
+  start_date           DateTime
+  expected_return_date DateTime
+  actual_return_date   DateTime?
+  status               LoanStatus @default(ACTIVE)
+  notes                String?
+  created_by           String
+  created_at           DateTime   @default(now())
+  updated_at           DateTime   @updatedAt
+
+  equipment  Equipment @relation(fields: [equipment_id], references: [id])
+  creator    User      @relation("CreatedBy", fields: [created_by], references: [id])
+
+  @@index([equipment_id])
+  @@index([status])
+  @@index([expected_return_date])
+}
+
+model EquipmentAssignment {
+  id                 String   @id @default(uuid())
+  equipment_id       String
+  from_department_id String?
+  to_department_id   String?
+  from_area_id       String?
+  to_area_id         String?
+  reason             String
+  performed_by       String
+  assigned_at        DateTime @default(now())
+
+  equipment     Equipment  @relation(fields: [equipment_id], references: [id])
+  from_dept     Department? @relation("FromDepartment", fields: [from_department_id], references: [id])
+  to_dept       Department? @relation("ToDepartment", fields: [to_department_id], references: [id])
+  from_area     Area?      @relation("FromArea", fields: [from_area_id], references: [id])
+  to_area       Area?      @relation("ToArea", fields: [to_area_id], references: [id])
+  performer     User       @relation("PerformedBy", fields: [performed_by], references: [id])
+
+  @@index([equipment_id])
+  @@index([assigned_at])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  user_id     String?
+  action      String
+  entity_type String
+  entity_id   String
+  before      Json?
+  after       Json?
+  metadata    Json?
+  created_at  DateTime @default(now())
+
+  user  User?   @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([entity_type, entity_id])
+  @@index([created_at])
+  @@index([action])
+}
