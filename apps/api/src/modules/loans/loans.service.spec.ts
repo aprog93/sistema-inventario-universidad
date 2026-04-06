@@ -92,4 +92,24 @@ describe('LoansService', () => {
 
     await expect(service.returnLoan('missing-loan')).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('acota listados al área contextual para DEPT_HEAD', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'head-1',
+      area_id: 'area-dept',
+      role: { name: RoleName.DEPT_HEAD },
+      area: { id: 'area-dept' },
+    });
+    prisma.equipmentLoan.findMany.mockResolvedValue([]);
+
+    await service.findAll(undefined, 'head-1', RoleName.DEPT_HEAD);
+
+    expect(prisma.equipmentLoan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          equipment: { area_id: 'area-dept' },
+        }),
+      }),
+    );
+  });
 });

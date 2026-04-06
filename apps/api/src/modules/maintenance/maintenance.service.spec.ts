@@ -99,4 +99,25 @@ describe('MaintenanceService', () => {
 
     await expect(service.assign('maint-1', { assigned_to: 'user-1' })).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('acota listados al área contextual para LAB_TECH', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'lab-tech-1',
+      area_id: 'area-lab',
+      role: { name: RoleName.LAB_TECH },
+      area: { id: 'area-lab' },
+    });
+    prisma.maintenanceRequest.findMany.mockResolvedValue([]);
+
+    await service.findAll(undefined, undefined, undefined, undefined, 'lab-tech-1', RoleName.LAB_TECH);
+
+    expect(prisma.maintenanceRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          requested_by: 'lab-tech-1',
+          equipment: { area_id: 'area-lab' },
+        }),
+      }),
+    );
+  });
 });
