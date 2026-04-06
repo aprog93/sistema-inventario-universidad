@@ -9,7 +9,8 @@ export type ScreenId =
   | "movements"
   | "audit"
   | "reports"
-  | "settings";
+  | "settings"
+  | "users";
 
 interface AppState {
   activeScreen: ScreenId;

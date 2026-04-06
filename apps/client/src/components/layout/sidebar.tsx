@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Users,
 } from 'lucide-react';
 import { useAppStore, type ScreenId } from '@/store/app-store';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ const navItems: NavItem[] = [
   { id: 'movements', label: 'Movimientos', icon: ArrowLeftRight },
   { id: 'audit', label: 'Auditoría', icon: Shield },
   { id: 'reports', label: 'Reportes', icon: FileText },
+  { id: 'users', label: 'Usuarios', icon: Users },
   { id: 'settings', label: 'Configuración', icon: Settings },
 ];
 

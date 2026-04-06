@@ -17,6 +17,7 @@ const screenTitles: Record<string, string> = {
   movements: 'Movimientos',
   audit: 'Auditoría',
   reports: 'Reportes',
+  users: 'Gestión de usuarios',
   settings: 'Mi cuenta',
 };
 

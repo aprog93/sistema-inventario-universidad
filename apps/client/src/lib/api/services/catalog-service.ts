@@ -1,6 +1,12 @@
 import { apiRequest } from '../client';
 import type { Area, Category, Location } from '../types';
 
+export interface Role {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 export const catalogService = {
   getAreas(search?: string, type?: 'DEPARTMENT' | 'LAB') {
     return apiRequest<Area[]>('/areas', {
@@ -18,5 +24,9 @@ export const catalogService = {
     return apiRequest<Location[]>('/locations', {
       query: { areaId },
     });
+  },
+
+  getRoles() {
+    return apiRequest<Role[]>('/roles');
   },
 };

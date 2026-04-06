@@ -15,6 +15,7 @@ const MovementsManagement = lazy(() => import('@/screens/movements-management').
 const AuditScreen = lazy(() => import('@/screens/audit-screen').then(m => ({ default: m.AuditScreen })));
 const Reports = lazy(() => import('@/screens/reports').then(m => ({ default: m.Reports })));
 const Settings = lazy(() => import('@/screens/settings').then(m => ({ default: m.SettingsScreen })));
+const UsersManagement = lazy(() => import('@/screens/users-management').then(m => ({ default: m.UsersManagement })));
 
 function ScreenLoader() {
   return (
@@ -43,6 +44,7 @@ const screenMap: Record<ScreenId, React.LazyExoticComponent<React.ComponentType>
   movements: MovementsManagement,
   audit: AuditScreen,
   reports: Reports,
+  users: UsersManagement,
   settings: Settings,
 };
 
